@@ -85,7 +85,7 @@ const mockEvents: Event[] = [
   }
 ];
 
-const categories = ["Academic", "Career", "Social", "Cultural", "Sports", "Professional Development", "Student Life"];
+const categories = ["Academic", "Career", "Social", "Sports", "Professional Development", "Student Life"];
 const statuses = ["Draft", "Published", "Cancelled", "Completed"];
 
 export default function EventsManager() {

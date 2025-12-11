@@ -13,12 +13,6 @@ interface AdminLoginProps {
   onBack: () => void;
 }
 
-// Mock admin credentials - In a real app, this would be handled by a secure backend
-const ADMIN_CREDENTIALS = {
-  username: "admin",
-  password: "sorsu2024"
-};
-
 export default function AdminLogin({ onLogin, onBack }: AdminLoginProps) {
   const [formData, setFormData] = useState({
     username: "",
@@ -33,18 +27,34 @@ export default function AdminLogin({ onLogin, onBack }: AdminLoginProps) {
     setIsLoading(true);
     setError("");
 
-    // Simulate API call delay
-    await new Promise(resolve => setTimeout(resolve, 1000));
+    try {
+      const response = await fetch("http://127.0.0.1:8000/api/admin/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+        },
+        body: JSON.stringify({
+          email: formData.username,   // map username field to backend email
+          password: formData.password,
+        }),
+      });
 
-    if (
-      formData.username === ADMIN_CREDENTIALS.username &&
-      formData.password === ADMIN_CREDENTIALS.password
-    ) {
-      toast.success("Login successful! Welcome to the admin dashboard.");
-      onLogin(true);
-    } else {
-      setError("Invalid username or password. Please try again.");
-      toast.error("Login failed. Please check your credentials.");
+      const data = await response.json();
+
+      if (response.ok) {
+        // Save token for later requests
+        localStorage.setItem("token", data.token);
+
+        toast.success("Login successful! Welcome to the admin dashboard.");
+        onLogin(true);
+      } else {
+        setError(data.message || "Invalid username or password. Please try again.");
+        toast.error("Login failed. Please check your credentials.");
+      }
+    } catch (err) {
+      setError("Something went wrong. Please try again.");
+      toast.error("Server error.");
     }
 
     setIsLoading(false);
@@ -91,13 +101,13 @@ export default function AdminLogin({ onLogin, onBack }: AdminLoginProps) {
               )}
 
               <div className="space-y-2">
-                <Label htmlFor="username">Username</Label>
+                <Label htmlFor="username">Email</Label>
                 <div className="relative">
                   <User className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                   <Input
                     id="username"
                     type="text"
-                    placeholder="Enter your username"
+                    placeholder="Enter your email"
                     value={formData.username}
                     onChange={(e) => handleInputChange("username", e.target.value)}
                     className="pl-10"
@@ -153,17 +163,6 @@ export default function AdminLogin({ onLogin, onBack }: AdminLoginProps) {
                 )}
               </Button>
             </form>
-
-            {/* Demo Credentials Info */}
-            <div className="mt-6 p-4 bg-muted/50 rounded-lg">
-              <p className="text-sm text-muted-foreground text-center mb-2">
-                Demo Credentials:
-              </p>
-              <div className="text-xs text-muted-foreground space-y-1">
-                <p><strong>Username:</strong> admin</p>
-                <p><strong>Password:</strong> sorsu2024</p>
-              </div>
-            </div>
 
             <div className="mt-6 text-center">
               <p className="text-xs text-muted-foreground">

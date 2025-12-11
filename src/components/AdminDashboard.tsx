@@ -16,7 +16,6 @@ import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import AnnouncementManager from "./AnnouncementManager";
 import EventsManager from "./EventsManager";
-import CalendarManager from "./CalendarManager";
 import FacultyManager from "./FacultyManager";
 import {
   Megaphone,
@@ -50,14 +49,7 @@ const adminStats = [
     change: "5 pending updates",
     icon: Users,
     color: "purple",
-  },
-  {
-    title: "Calendar Items",
-    value: "24",
-    change: "This month",
-    icon: CalendarDays,
-    color: "orange",
-  },
+  }
 ];
 
 const recentActivity = [
@@ -160,13 +152,6 @@ export default function AdminDashboard() {
                 Events
               </TabsTrigger>
               <TabsTrigger
-                value="calendar"
-                className="flex items-center gap-2"
-              >
-                <CalendarDays className="w-4 h-4" />
-                Calendar
-              </TabsTrigger>
-              <TabsTrigger
                 value="faculty"
                 className="flex items-center gap-2"
               >
@@ -181,10 +166,6 @@ export default function AdminDashboard() {
 
             <TabsContent value="events">
               <EventsManager />
-            </TabsContent>
-
-            <TabsContent value="calendar">
-              <CalendarManager />
             </TabsContent>
 
             <TabsContent value="faculty">
@@ -240,13 +221,6 @@ export default function AdminDashboard() {
               >
                 <FileText className="w-4 h-4 mr-2" />
                 Create Announcement
-              </Button>
-              <Button
-                className="w-full justify-start"
-                variant="outline"
-              >
-                <Calendar className="w-4 h-4 mr-2" />
-                Schedule Event
               </Button>
               <Button
                 className="w-full justify-start"

@@ -8,6 +8,7 @@ import { useState } from "react";
 import VirtualCampusMap from "./VirtualCampusMap";
 import libraryPhoto from  "../assets/lib.jpg";
 import labPhoto from "../assets/lab.jpg";
+import ActPhoto from "../assets/center.jpg";
 
 const facilities = [
   {
@@ -26,7 +27,7 @@ const facilities = [
   },
   {
     name: "Student Activity Center",
-    image: "https://images.unsplash.com/photo-1738949538812-aebbb54a0592?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHx1bml2ZXJzaXR5JTIwZ3JhZHVhdGlvbiUyMGNlcmVtb255fGVufDF8fHx8MTc1Nzc0MDAzOHww&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral",
+    image: ActPhoto,
     description: "Central hub for student activities, events, and campus life",
     features: ["Cafeteria", "Meeting Rooms", "Audio-Visual Equipment", "Student Organizations"],
     hours: "Mon-Fri 6AM-9PM"
