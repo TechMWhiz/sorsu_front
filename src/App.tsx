@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import UniversityHeader from "./components/UniversityHeader";
 import HeroSection from "./components/HeroSection";
 import DirectorMessageSection from "./components/DirectorMessageSection";
@@ -24,6 +24,19 @@ export default function App() {
   const [userType, setUserType] = useState<'admin' | 'faculty' | null>(null);
   const [userData, setUserData] = useState<any>(null);
 
+  // Restore login state on page load
+  useEffect(() => {
+    const storedLogin = localStorage.getItem("isLoggedIn");
+    const storedType = localStorage.getItem("userType");
+    const storedData = localStorage.getItem("userData");
+
+    if (storedLogin === "true" && storedType) {
+      setIsLoggedIn(true);
+      setUserType(storedType as 'admin' | 'faculty');
+      setUserData(storedData ? JSON.parse(storedData) : null);
+    }
+  }, []);
+
   const handleLoginToggle = () => {
     if (isLoggedIn) {
       // Logout
@@ -31,6 +44,11 @@ export default function App() {
       setUserType(null);
       setUserData(null);
       setShowLogin(false);
+
+      // Clear localStorage
+    localStorage.removeItem("isLoggedIn");
+    localStorage.removeItem("userType");
+    localStorage.removeItem("userData");
     } else {
       // Show login page
       setShowLogin(true);
@@ -43,6 +61,11 @@ export default function App() {
       setUserType(type);
       setUserData(data);
       setShowLogin(false);
+
+      // Save to localStorage
+    localStorage.setItem("isLoggedIn", "true");
+    localStorage.setItem("userType", type);
+    localStorage.setItem("userData", JSON.stringify(data));
     }
   };
 
