@@ -1,6 +1,8 @@
-import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { Button } from "./ui/button";
+import { apiFetch } from "../api";
+import { toast } from "sonner";
+import { useEffect, useState } from "react";
 import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
 import { Label } from "./ui/label";
@@ -19,71 +21,24 @@ import {
   CheckCircle,
   Clock
 } from "lucide-react";
-import { toast } from "sonner";
 
 interface Announcement {
-  id: string;
+  id: number;
   title: string;
   content: string;
   category: string;
   priority: string;
-  audience: string;
-  status: string;
-  publishDate: string;
-  expiryDate: string;
-  author: string;
-  views: number;
+  audience: string | null;
+  publish_date: string;
+  expiry_date: string | null;
 }
 
-const mockAnnouncements: Announcement[] = [
-  {
-    id: "1",
-    title: "Fall 2024 Registration Now Open",
-    content: "Registration for Fall 2024 semester is now open. Please log into your student portal to register for classes. Early registration ends September 15th.",
-    category: "Academic",
-    priority: "High",
-    audience: "Students",
-    status: "Published",
-    publishDate: "2024-08-15",
-    expiryDate: "2024-09-30",
-    author: "Registrar Office",
-    views: 1247
-  },
-  {
-    id: "2",
-    title: "Library Hours Extended During Finals",
-    content: "The Central Library will be open 24/7 during finals week (December 16-22) to support students during their exam preparation.",
-    category: "Services",
-    priority: "Medium",
-    audience: "Students",
-    status: "Draft",
-    publishDate: "2024-12-10",
-    expiryDate: "2024-12-25",
-    author: "Library Services",
-    views: 0
-  },
-  {
-    id: "3",
-    title: "New Parking Regulations Effective January 1",
-    content: "Updated parking regulations will take effect January 1, 2025. All faculty and staff must register their vehicles by December 20th.",
-    category: "Campus",
-    priority: "Medium",
-    audience: "Faculty & Staff",
-    status: "Scheduled",
-    publishDate: "2024-12-20",
-    expiryDate: "2025-01-31",
-    author: "Campus Security",
-    views: 0
-  }
-];
-
 const categories = ["Academic", "Services", "Campus", "Events", "Emergency"];
-const priorities = ["Low", "Medium", "High", "Critical"];
+const priorities = ["Low", "Medium", "High"];
 const audiences = ["Students", "Faculty & Staff", "Public", "All"];
-const statuses = ["Draft", "Scheduled", "Published", "Expired"];
 
 export default function AnnouncementManager() {
-  const [announcements, setAnnouncements] = useState<Announcement[]>(mockAnnouncements);
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [editingAnnouncement, setEditingAnnouncement] = useState<Announcement | null>(null);
   const [formData, setFormData] = useState({
@@ -92,36 +47,42 @@ export default function AnnouncementManager() {
     category: "",
     priority: "Medium",
     audience: "",
-    publishDate: "",
-    expiryDate: ""
+    publish_date: "",
+    expiry_date: ""
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  // Load announcements from backend
+  useEffect(() => {
+    apiFetch("/api/admin/announcements")
+      .then(response => response.json())
+      .then(data => setAnnouncements(data))
+      .catch(() => toast.error("Failed to load announcements"));
+  }, []);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
-    if (editingAnnouncement) {
-      // Update existing announcement
-      const updatedAnnouncements = announcements.map(ann => 
-        ann.id === editingAnnouncement.id 
-          ? { ...ann, ...formData, status: "Published" }
-          : ann
-      );
-      setAnnouncements(updatedAnnouncements);
-      toast.success("Announcement updated successfully!");
-    } else {
-      // Create new announcement
-      const newAnnouncement: Announcement = {
-        id: Date.now().toString(),
-        ...formData,
-        status: "Published",
-        author: "Admin User",
-        views: 0
-      };
-      setAnnouncements([newAnnouncement, ...announcements]);
-      toast.success("Announcement created successfully!");
+    try {
+      if (editingAnnouncement) {
+        const response = await apiFetch(`/api/admin/announcements/${editingAnnouncement.id}`, {
+          method: "PUT",
+          body: JSON.stringify(formData)
+        });
+        const updated: Announcement = await response.json();
+        setAnnouncements(anns => anns.map(a => a.id === updated.id ? updated : a));
+        toast.success("Announcement updated successfully!");
+      } else {
+        const response = await apiFetch("/api/admin/announcements", {
+          method: "POST",
+          body: JSON.stringify(formData)
+        });
+        const created: Announcement = await response.json();
+        setAnnouncements([created, ...announcements]);
+        toast.success("Announcement created successfully!");
+      }
+      resetForm();
+    } catch {
+      toast.error("Error saving announcement");
     }
-    
-    resetForm();
   };
 
   const resetForm = () => {
@@ -131,8 +92,8 @@ export default function AnnouncementManager() {
       category: "",
       priority: "Medium",
       audience: "",
-      publishDate: "",
-      expiryDate: ""
+      publish_date: "",
+      expiry_date: ""
     });
     setEditingAnnouncement(null);
     setIsCreateDialogOpen(false);
@@ -145,43 +106,35 @@ export default function AnnouncementManager() {
       content: announcement.content,
       category: announcement.category,
       priority: announcement.priority,
-      audience: announcement.audience,
-      publishDate: announcement.publishDate,
-      expiryDate: announcement.expiryDate
+      audience: announcement.audience ?? "",
+      publish_date: announcement.publish_date,
+      expiry_date: announcement.expiry_date ?? ""
     });
     setIsCreateDialogOpen(true);
   };
 
-  const handleDelete = (id: string) => {
-    setAnnouncements(announcements.filter(ann => ann.id !== id));
-    toast.success("Announcement deleted successfully!");
-  };
-
-  const getStatusIcon = (status: string) => {
-    switch (status) {
-      case "Published":
-        return <CheckCircle className="w-4 h-4 text-green-600" />;
-      case "Draft":
-        return <Edit className="w-4 h-4 text-gray-600" />;
-      case "Scheduled":
-        return <Clock className="w-4 h-4 text-blue-600" />;
-      default:
-        return <AlertCircle className="w-4 h-4 text-red-600" />;
+  const handleDelete = async (id: number) => {
+    try {
+      await apiFetch(`/api/admin/announcements/${id}`, { method: "DELETE" });
+      setAnnouncements(anns => anns.filter(a => a.id !== id));
+      toast.success("Announcement deleted successfully!");
+    } catch {
+      toast.error("Error deleting announcement");
     }
   };
 
   const getPriorityColor = (priority: string) => {
     switch (priority) {
-      case "Critical":
-        return "bg-red-100 text-red-800";
-      case "High":
-        return "bg-orange-100 text-orange-800";
-      case "Medium":
-        return "bg-yellow-100 text-yellow-800";
-      default:
-        return "bg-gray-100 text-gray-800";
+      case "High": return "bg-orange-100 text-orange-800";
+      case "Medium": return "bg-yellow-100 text-yellow-800";
+      case "Low": return "bg-gray-100 text-gray-800";
+      default: return "";
     }
   };
+
+  function getStatusIcon(status: any): React.ReactNode {
+    throw new Error("Function not implemented.");
+  }
 
   return (
     <div className="space-y-6">
@@ -269,8 +222,8 @@ export default function AnnouncementManager() {
                   <Input
                     id="publishDate"
                     type="date"
-                    value={formData.publishDate}
-                    onChange={(e) => setFormData({...formData, publishDate: e.target.value})}
+                    value={formData.publish_date}
+                    onChange={(e) => setFormData({...formData, publish_date: e.target.value})}
                     required
                   />
                 </div>
@@ -281,8 +234,8 @@ export default function AnnouncementManager() {
                 <Input
                   id="expiryDate"
                   type="date"
-                  value={formData.expiryDate}
-                  onChange={(e) => setFormData({...formData, expiryDate: e.target.value})}
+                  value={formData.expiry_date}
+                  onChange={(e) => setFormData({...formData, expiry_date: e.target.value})}
                 />
               </div>
               
@@ -306,7 +259,6 @@ export default function AnnouncementManager() {
               <div className="flex items-start justify-between">
                 <div className="flex-1">
                   <div className="flex items-center gap-2 mb-2">
-                    {getStatusIcon(announcement.status)}
                     <CardTitle className="text-lg">{announcement.title}</CardTitle>
                     <Badge className={getPriorityColor(announcement.priority)}>
                       {announcement.priority}
@@ -315,7 +267,6 @@ export default function AnnouncementManager() {
                   <div className="flex items-center gap-4 text-sm text-muted-foreground">
                     <span>Category: {announcement.category}</span>
                     <span>Audience: {announcement.audience}</span>
-                    <span>Author: {announcement.author}</span>
                   </div>
                 </div>
                 <div className="flex gap-2">
@@ -337,17 +288,17 @@ export default function AnnouncementManager() {
                 <div className="flex items-center gap-4">
                   <span className="flex items-center gap-1">
                     <Calendar className="w-4 h-4" />
-                    Published: {new Date(announcement.publishDate).toLocaleDateString()}
+                    Published: {new Date(announcement.publish_date).toLocaleDateString()}
                   </span>
-                  {announcement.expiryDate && (
+                  {announcement.expiry_date && (
                     <span>
-                      Expires: {new Date(announcement.expiryDate).toLocaleDateString()}
+                      Expires: {new Date(announcement.expiry_date).toLocaleDateString()}
                     </span>
                   )}
                 </div>
                 <div className="flex items-center gap-1">
                   <Users className="w-4 h-4" />
-                  <span>{announcement.views} views</span>
+                  {/*<span>{announcement.views} views</span>*/}
                 </div>
               </div>
             </CardContent>
