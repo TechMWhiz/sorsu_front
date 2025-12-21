@@ -1,7 +1,9 @@
 import * as React from "react";
-import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { Button } from "./ui/button";
+import { apiFetch } from "../api";
+import { toast } from "sonner";
+import { useEffect, useState } from "react";
 import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
 import { Label } from "./ui/label";
@@ -17,9 +19,9 @@ import {
   Users, 
   Calendar,
   CheckCircle,
-  XCircle
+  XCircle,
+  RefreshCw
 } from "lucide-react";
-import { toast } from "sonner";
 
 interface Event {
   id: string;
@@ -37,60 +39,13 @@ interface Event {
   isPublic: boolean;
 }
 
-const mockEvents: Event[] = [
-  {
-    id: "1",
-    title: "Graduate Research Symposium",
-    description: "Annual showcase of graduate student research across all departments. Presentations, posters, and networking opportunities.",
-    date: "2024-11-15",
-    time: "09:00",
-    location: "Student Center Auditorium",
-    category: "Academic",
-    maxAttendees: 200,
-    currentAttendees: 156,
-    status: "Published",
-    organizer: "Graduate School",
-    registrationRequired: true,
-    isPublic: true
-  },
-  {
-    id: "2",
-    title: "Career Fair - Technology Sector",
-    description: "Meet with leading technology companies for internship and full-time opportunities. Bring your resume and dress professionally.",
-    date: "2024-10-25",
-    time: "10:00",
-    location: "Recreation Center Gymnasium",
-    category: "Career",
-    maxAttendees: 500,
-    currentAttendees: 423,
-    status: "Published",
-    organizer: "Career Services",
-    registrationRequired: false,
-    isPublic: true
-  },
-  {
-    id: "3",
-    title: "Faculty Development Workshop",
-    description: "Workshop on integrating AI tools in curriculum design and delivery. For faculty and staff only.",
-    date: "2024-11-08",
-    time: "14:00",
-    location: "Faculty Lounge, Main Building",
-    category: "Professional Development",
-    maxAttendees: 50,
-    currentAttendees: 32,
-    status: "Draft",
-    organizer: "Faculty Development Center",
-    registrationRequired: true,
-    isPublic: false
-  }
-];
-
 const categories = ["Academic", "Career", "Social", "Sports", "Professional Development", "Student Life"];
 const statuses = ["Draft", "Published", "Cancelled", "Completed"];
 
 export default function EventsManager() {
-  const [events, setEvents] = useState<Event[]>(mockEvents);
+  const [events, setEvents] = useState<Event[]>([]);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const [editingEvent, setEditingEvent] = useState<Event | null>(null);
   const [formData, setFormData] = useState({
     title: "",
@@ -105,112 +60,148 @@ export default function EventsManager() {
     isPublic: true
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    
+const fetchEvents = async () => {
+  setIsLoading(true);
+  try {
+    const res = await apiFetch("/api/admin/events");
+    if (!res.ok) throw new Error("Failed to fetch events");
+    const data = await res.json();
+    setEvents(data);
+  } catch (err) {
+    console.error(err);
+    toast.error("Could not load events");
+  } finally {
+    setIsLoading(false);
+  }
+};
+
+useEffect(() => {
+  fetchEvents();
+}, []);
+
+// 🔹 Create / Update event
+const handleSubmit = async (e: React.FormEvent) => {
+  e.preventDefault();
+  const payload = {
+    ...formData,
+    maxAttendees: parseInt(formData.maxAttendees),
+  };
+
+  try {
+    let url = "/api/admin/events";
+    let method = "POST";
+
     if (editingEvent) {
-      // Update existing event
-      const updatedEvents = events.map(event => 
-        event.id === editingEvent.id 
-          ? { 
-              ...event, 
-              ...formData, 
-              maxAttendees: parseInt(formData.maxAttendees),
-              status: "Published" 
-            }
-          : event
-      );
-      setEvents(updatedEvents);
-      toast.success("Event updated successfully!");
-    } else {
-      // Create new event
-      const newEvent: Event = {
-        id: Date.now().toString(),
-        ...formData,
-        maxAttendees: parseInt(formData.maxAttendees),
-        currentAttendees: 0,
-        status: "Published"
-      };
-      setEvents([newEvent, ...events]);
-      toast.success("Event created successfully!");
+      url = `/api/admin/events/${editingEvent.id}`;
+      method = "PUT";
     }
-    
+
+    const res = await apiFetch(url, {
+      method,
+      body: JSON.stringify(payload),
+    });
+
+    if (!res.ok) throw new Error("Failed to save event");
+    toast.success(editingEvent ? "Event updated successfully!" : "Event created successfully!");
     resetForm();
-  };
+    fetchEvents();
+  } catch (err) {
+    console.error(err);
+    toast.error("Error saving event");
+  }
+};
 
-  const resetForm = () => {
-    setFormData({
-      title: "",
-      description: "",
-      date: "",
-      time: "",
-      location: "",
-      category: "",
-      maxAttendees: "",
-      organizer: "",
-      registrationRequired: false,
-      isPublic: true
-    });
-    setEditingEvent(null);
-    setIsCreateDialogOpen(false);
-  };
-
-  const handleEdit = (event: Event) => {
-    setEditingEvent(event);
-    setFormData({
-      title: event.title,
-      description: event.description,
-      date: event.date,
-      time: event.time,
-      location: event.location,
-      category: event.category,
-      maxAttendees: event.maxAttendees.toString(),
-      organizer: event.organizer,
-      registrationRequired: event.registrationRequired,
-      isPublic: event.isPublic
-    });
-    setIsCreateDialogOpen(true);
-  };
-
-  const handleDelete = (id: string) => {
-    setEvents(events.filter(event => event.id !== id));
+// 🔹 Delete event
+const handleDelete = async (id: string) => {
+  if (!window.confirm("Delete this event?")) return;
+  try {
+    const res = await apiFetch(`/api/admin/events/${id}`, { method: "DELETE" });
+    if (!res.ok) throw new Error("Failed to delete");
     toast.success("Event deleted successfully!");
-  };
+    fetchEvents();
+  } catch (err) {
+    console.error(err);
+    toast.error("Failed to delete event");
+  }
+};
 
-  const handleStatusChange = (id: string, newStatus: string) => {
-    const updatedEvents = events.map(event => 
-      event.id === id ? { ...event, status: newStatus } : event
-    );
-    setEvents(updatedEvents);
+// 🔹 Change status
+const handleStatusChange = async (id: string, newStatus: string) => {
+  try {
+    const res = await apiFetch(`/api/admin/events/${id}`, {
+      method: "PUT",
+      body: JSON.stringify({ status: newStatus }),
+    });
+    if (!res.ok) throw new Error("Failed to update status");
     toast.success(`Event status updated to ${newStatus}!`);
-  };
+    fetchEvents();
+  } catch (err) {
+    console.error(err);
+    toast.error("Failed to update status");
+  }
+};
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "Published":
-        return "bg-green-100 text-green-800";
-      case "Draft":
-        return "bg-gray-100 text-gray-800";
-      case "Cancelled":
-        return "bg-red-100 text-red-800";
-      case "Completed":
-        return "bg-blue-100 text-blue-800";
-      default:
-        return "bg-gray-100 text-gray-800";
-    }
-  };
+const resetForm = () => {
+  setFormData({
+    title: "",
+    description: "",
+    date: "",
+    time: "",
+    location: "",
+    category: "",
+    maxAttendees: "",
+    organizer: "",
+    registrationRequired: true,
+    isPublic: true
+  });
+  setEditingEvent(null);
+  setIsCreateDialogOpen(false);
+};
 
-  const getAttendanceStatus = (current: number, max: number) => {
-    const percentage = (current / max) * 100;
-    if (percentage >= 90) return "bg-red-100 text-red-800";
-    if (percentage >= 70) return "bg-orange-100 text-orange-800";
-    return "bg-green-100 text-green-800";
-  };
+const handleEdit = (event: Event) => {
+  setEditingEvent(event);
+  setIsCreateDialogOpen(true);
+  setFormData({
+    title: event.title || "",
+    description: event.description || "",
+    date: event.date ? event.date.slice(0, 10) : "",   // format YYYY-MM-DD
+    time: event.time ? event.time.slice(0, 5) : "",    // format HH:mm
+    location: event.location || "",
+    category: event.category || "",
+    maxAttendees: event.maxAttendees?.toString() || "",
+    organizer: event.organizer || "",
+    registrationRequired: event.registrationRequired ?? false,
+    isPublic: event.isPublic ?? true
+  });
+};
+
+const getStatusColor = (status: string) => {
+  switch (status) {
+    case "Published": return "bg-green-100 text-green-800";
+    case "Draft": return "bg-gray-100 text-gray-800";
+    case "Cancelled": return "bg-red-100 text-red-800";
+    case "Completed": return "bg-blue-100 text-blue-800";
+    default: return "bg-gray-100 text-gray-800";
+  }
+};
+
+const getAttendanceStatus = (current: number, max: number) => {
+  const percentage = (current / max) * 100;
+  if (percentage >= 90) return "bg-red-100 text-red-800";
+  if (percentage >= 70) return "bg-orange-100 text-orange-800";
+  return "bg-green-100 text-green-800";
+};
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold">Events Management</h2>
+    <div className="flex items-center justify-between">
+      <h2 className="text-2xl font-bold">Events Management</h2>
+      <div className="flex items-center gap-2">
+        {/* 🔹 Refresh Button */}
+        <Button variant="outline" onClick={fetchEvents} disabled={isLoading}>
+          <RefreshCw className={`w-4 h-4 mr-2 ${isLoading ? "animate-spin" : ""}`} />
+          {isLoading ? "Loading..." : "Refresh Data"}
+        </Button>
         <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
           <DialogTrigger asChild>
             <Button>
@@ -351,6 +342,7 @@ export default function EventsManager() {
           </DialogContent>
         </Dialog>
       </div>
+    </div>
 
       <div className="space-y-4">
         {events.map((event) => (
@@ -422,7 +414,7 @@ export default function EventsManager() {
                   )}
                 </div>
                 <div className="text-sm text-muted-foreground">
-                  {Math.round((event.currentAttendees / event.maxAttendees) * 100)}% capacity
+                  Max: {event.maxAttendees}
                 </div>
               </div>
             </CardContent>
