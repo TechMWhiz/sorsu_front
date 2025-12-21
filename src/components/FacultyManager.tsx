@@ -55,7 +55,7 @@ export default function FacultyManager() {
   const fetchFaculty = useCallback(async () => {
     setIsLoading(true);
     try {
-      const response = await apiFetch("/api/admin/faculty");
+      const response = await apiFetch("/api/admin/faculties");
       if (!response.ok) throw new Error(`Failed to fetch faculty list: ${response.status}`);
       const data: Faculty[] = await response.json();
       setFaculty(data);
@@ -83,8 +83,8 @@ const handleSubmit = async (e: React.FormEvent) => {
   console.log("Submitting with formData:", formData);
 
   const payload = {
-    first_name: formData.firstName,
-    last_name: formData.lastName,
+    firstName: formData.firstName,
+    lastName: formData.lastName,
     email: formData.email,
     phone: formData.phone,
     department: formData.department,
@@ -110,12 +110,14 @@ const handleSubmit = async (e: React.FormEvent) => {
 
   };
 
-  let apiPath = "/api/admin/faculty";
+  let apiPath = "/api/admin/faculties";
   let method = "POST";
+  
   if (editingFaculty) {
-    apiPath = `/api/admin/faculty/${editingFaculty.id}`;
+    apiPath = `/api/admin/faculties/${editingFaculty.id}`;
     method = "PUT";
   }
+  
 
 // 💡 NEW CODE BLOCK: Defining the request options with the explicit header
   const submitOptions: RequestInit = {
@@ -185,7 +187,7 @@ const handleSubmit = async (e: React.FormEvent) => {
     if (!window.confirm("Are you sure you want to delete this faculty member?")) return;
     setIsLoading(true);
     try {
-      const response = await apiFetch(`/api/admin/faculty/${id}`, { method: "DELETE" });
+      const response = await apiFetch(`/api/admin/faculties/${id}`, { method: "DELETE" });
       if (!response.ok) throw new Error("Failed to delete resource.");
       await fetchFaculty();
       toast.success("Faculty profile deleted successfully!");
