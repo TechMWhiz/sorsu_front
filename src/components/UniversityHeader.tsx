@@ -87,7 +87,7 @@ export default function UniversityHeader({
             <button
               type="button"
               onClick={() => setMenuOpen(!menuOpen)}
-              className="block md:hidden p-2 rounded-full hover:bg-black transition focus:outline-none"
+              className="inline-block md:hidden p-2 rounded-full hover:bg-black transition focus:outline-none"
               aria-label="Toggle menu"
             >
               {menuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
