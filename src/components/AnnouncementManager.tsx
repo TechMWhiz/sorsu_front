@@ -33,7 +33,7 @@ interface Announcement {
   expiry_date: string | null;
 }
 
-const categories = ["Academic", "Services", "Campus", "Events", "Emergency"];
+const categories = ["Academic", "General", "Services", "Campus", "Emergency"];
 const priorities = ["Low", "Medium", "High"];
 const audiences = ["Students", "Faculty & Staff", "Public", "All"];
 

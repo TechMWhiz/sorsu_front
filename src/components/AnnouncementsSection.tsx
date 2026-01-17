@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { use, useEffect, useState } from "react";
+import { apiFetch } from "../api"; 
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
@@ -14,7 +15,9 @@ import {
   Users,
   GraduationCap,
   AlertCircle,
-  ChevronRight
+  ChevronRight,
+  Building,
+  AlertTriangle
 } from "lucide-react";
 
 interface Announcement {
@@ -31,62 +34,7 @@ interface Announcement {
   tags: string[];
 }
 
-// Mock data that would normally come from the admin-created announcements
-const mockAnnouncements: Announcement[] = [
-  {
-    id: "1",
-    title: "Registration for Second Semester 2024 Now Open",
-    content: "Online registration for the second semester of Academic Year 2023-2024 is now open. Students can access the registration portal through the student information system. Please ensure all academic and financial requirements are settled before registering.",
-    type: "Academic",
-    priority: "High",
-    targetAudience: "All Students",
-    publishDate: "2024-01-15",
-    expiryDate: "2024-02-15",
-    author: "Office of the Registrar",
-    isPinned: true,
-    tags: ["Registration", "Academic", "Deadline"]
-  },
-  {
-    id: "2", 
-    title: "SorSU-Bulan Research Symposium 2024",
-    content: "The College of Engineering and Technology invites all students and faculty to participate in the annual Research Symposium. This year's theme is 'Innovation for Sustainable Development'. Registration deadline is February 20, 2024.",
-    type: "Event",
-    priority: "Medium",
-    targetAudience: "Students",
-    publishDate: "2024-01-10",
-    expiryDate: "2024-03-01",
-    author: "College of Engineering and Technology",
-    isPinned: false,
-    tags: ["Research", "Symposium", "Innovation"]
-  },
-  {
-    id: "4",
-    title: "Scholarship Application Deadline Extended",
-    content: "The deadline for scholarship applications for the Academic Year 2024-2025 has been extended to February 29, 2024. Complete application requirements and submit to the Student Affairs Office.",
-    type: "Academic",
-    priority: "High",
-    targetAudience: "All Students",
-    publishDate: "2024-01-18",
-    expiryDate: "2024-02-29",
-    author: "Student Affairs Office",
-    isPinned: true,
-    tags: ["Scholarship", "Financial Aid", "Deadline"]
-  },
-  {
-    id: "5",
-    title: "Campus Network Maintenance Schedule",
-    content: "The IT Services will conduct scheduled network maintenance on January 25, 2024, from 11:00 PM to 3:00 AM. Internet connectivity may be intermittent during this period. We apologize for any inconvenience.",
-    type: "General",
-    priority: "Low",
-    targetAudience: "All",
-    publishDate: "2024-01-20",
-    author: "IT Services",
-    isPinned: false,
-    tags: ["Maintenance", "Network", "IT"]
-  }
-];
-
-const categories = ["All", "Academic", "Event", "General", "Administrative"];
+const categories = ["All", "Academic", "General", "Services","Campus",  "Emergency"];
 const priorities = ["All", "High", "Medium", "Low"];
 
 export default function AnnouncementsSection() {
@@ -94,6 +42,32 @@ export default function AnnouncementsSection() {
   const [filterCategory, setFilterCategory] = useState("All");
   const [filterPriority, setFilterPriority] = useState("All");
   const [expandedAnnouncements, setExpandedAnnouncements] = useState<string[]>([]);
+  const [Announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Fect announcement from API
+  useEffect(() => { 
+    apiFetch("/api/public/announcements") 
+    .then((res) => res.json()) 
+    .then((data) => { 
+      const normalized = (Array.isArray(data) ? data : data.announcements || []).map((a: any) => ({ 
+        id: a.id, 
+        title: a.title, 
+        content: a.content, 
+        category: a.category, 
+        priority: a.priority, 
+        audience: a.audience, 
+        publishDate: a.publish_date, 
+        expiryDate: a.expiry_date, 
+        author: a.author ?? "Admin", 
+        isPinned: a.isPinned ?? false, 
+        tags: Array.isArray(a.tags) ? a.tags : [], 
+      })); 
+      setAnnouncements(normalized); 
+      setLoading(false); 
+    }) 
+    .catch(() => setLoading(false)); 
+  }, []);
 
   const getPriorityColor = (priority: string) => {
     switch (priority) {
@@ -108,14 +82,18 @@ export default function AnnouncementsSection() {
     }
   };
 
-  const getCategoryIcon = (category: string) => {
-    switch (category) {
-      case "Academic":
+  const getCategoryIcon = (type: string = "") => { 
+    switch (type.toLowerCase()) {
+      case "academic":
         return <GraduationCap className="w-4 h-4" />;
-      case "Event":
-        return <Calendar className="w-4 h-4" />;
-      case "General":
+      case "general":
         return <Bell className="w-4 h-4" />;
+      case "services":
+        return <Users className="w-4 h-4" />;
+      case "campus":
+        return <Building className="w-4 h-4" />;
+      case "emergency":
+        return <AlertTriangle className=" w-4 h-4 text-red-600" />;
       default:
         return <AlertCircle className="w-4 h-4" />;
     }
@@ -142,11 +120,11 @@ export default function AnnouncementsSection() {
     );
   };
 
-  const filteredAnnouncements = mockAnnouncements
+  const filteredAnnouncements = Announcements
     .filter(announcement => {
       const matchesSearch = announcement.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                           announcement.content.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                           announcement.tags.some(tag => tag.toLowerCase().includes(searchTerm.toLowerCase()));
+                            announcement.content.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                            announcement.tags.some(tag => tag.toLowerCase().includes(searchTerm.toLowerCase()));
       const matchesCategory = filterCategory === "All" || announcement.type === filterCategory;
       const matchesPriority = filterPriority === "All" || announcement.priority === filterPriority;
       
@@ -276,13 +254,13 @@ export default function AnnouncementsSection() {
                           }`} />
                         </Button>
                       )}
-                      {announcement.tags.length > 0 && (
-                        <div className="flex flex-wrap gap-1 mt-3">
+                      {Array.isArray(announcement.tags) && announcement.tags.length > 0 && ( 
+                        <div className="flex flex-wrap gap-1 mt-3"> 
                           {announcement.tags.map((tag, index) => (
-                            <Badge key={index} variant="secondary" className="text-xs">
-                              {tag}
-                            </Badge>
-                          ))}
+                            <Badge key={index} variant="secondary" className="text-xs"> 
+                              {tag} 
+                            </Badge> 
+                          ))} 
                         </div>
                       )}
                     </CardContent>
